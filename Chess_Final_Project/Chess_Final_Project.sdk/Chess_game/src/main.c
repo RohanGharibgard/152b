@@ -6,13 +6,25 @@
 #include "xparameters.h"
 #include "xil_printf.h"
 #include "xuartlite_l.h"
+#include "xil_io.h"
 
 #ifndef XPAR_AXI_UARTLITE_0_BASEADDR
 #error "AXI UART Lite is missing from this BSP. Select the updated hardware platform."
 #endif
 
+#ifndef XPAR_AXI_BRAM_CTRL_0_S_AXI_BASEADDR
+#error "Display block RAM is missing from this BSP. Select the updated hardware platform."
+#endif
+
 #define UART_BASE XPAR_AXI_UARTLITE_0_BASEADDR
+#define DISPLAY_BASE XPAR_AXI_BRAM_CTRL_0_S_AXI_BASEADDR
 #define INPUT_LEN 48
+
+// Display word for each square: bits 3-0 hold the piece, the rest are flags
+#define DISPLAY_CURSOR   0x10
+#define DISPLAY_SELECTED 0x20
+#define DISPLAY_LEGAL    0x40
+
 /* MicroBlaze small local stack: place the large history in global BSS, not on stack. */
 static ChessUI ui;
 
@@ -102,11 +114,33 @@ static void handle_line(char *line) {
         } else xil_printf("Illegal move or finished game. Type legal e2 or status.\r\n");
     } else if (line[0]) xil_printf("Unknown command. Type help.\r\n");
 }
+// Writes one word per square to the block RAM that the VGA display reads
+static void update_display(void) {
+    static ChessDisplayFrame frame;
+    int square;
+
+    chess_ui_frame(&ui, &frame);
+
+    for (square = 0; square < CHESS_SQUARES; square++) {
+        u32 value = frame.board[square];
+
+        if (square == frame.cursor)
+            value |= DISPLAY_CURSOR;
+        if (square == frame.selected)
+            value |= DISPLAY_SELECTED;
+        if (frame.legal_destinations[square])
+            value |= DISPLAY_LEGAL;
+
+        Xil_Out32(DISPLAY_BASE + 4 * square, value);
+    }
+}
+
 int main(void) {
     char input[INPUT_LEN];
     unsigned int n=0;
     uint8_t c;
     chess_ui_init(&ui);
+    update_display();
     xil_printf("\r\n=== Basys3 MicroBlaze Chess ===\r\n");
     xil_printf("White plays first. Example move: e2e4\r\n");
     xil_printf("Type help for commands. Promotion: a7a8q (or r,b,n).\r\n");
@@ -127,6 +161,7 @@ int main(void) {
             }
         }
         handle_line(input);
+        update_display();
     }
     return 0;
 }
