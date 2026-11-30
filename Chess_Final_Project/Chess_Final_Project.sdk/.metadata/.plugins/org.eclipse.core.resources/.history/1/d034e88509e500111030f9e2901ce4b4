@@ -1,0 +1,26 @@
+/*
+ * main.c
+ *
+ *  Created on: Nov 20, 2026
+ *      Author: Student
+ */
+
+#include <stdio.h>
+#include "platform.h"
+
+int main()
+{
+    init_platform();
+
+    printf("Chess Game Starting!\r\n");
+    printf("MicroBlaze is working!\r\n");
+
+    while (1) {
+        // Chess game loop will go here
+    }
+
+    cleanup_platform();
+    return 0;
+}
+
+
