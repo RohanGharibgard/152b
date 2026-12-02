@@ -89,6 +89,13 @@ void chess_ui_frame(const ChessUI *ui, ChessDisplayFrame *frame) {
     frame->game_result=(uint8_t)status.result;
     frame->promotion_pending=ui->promotion_pending;
     frame->promotion_piece=choices[ui->promotion_index];
+    // Preview the chosen promotion piece on the destination square
+    if (ui->promotion_pending) {
+        uint8_t piece = choices[ui->promotion_index];
+        if (ui->game.pos.turn == CHESS_BLACK)
+            piece = piece + 8;   // black pieces are 9..14
+        frame->board[ui->promotion_to] = piece;
+    }
     if (ui->selected!=CHESS_NO_SQUARE && !ui->promotion_pending && status.result==CHESS_ONGOING) {
         n=chess_legal_moves(&ui->game.pos,moves,CHESS_MAX_MOVES);
         for (i=0;i<n&&i<CHESS_MAX_MOVES;++i)
