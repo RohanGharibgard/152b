@@ -55,6 +55,8 @@ module chess_display(
     localparam SELECTED_COLOR = 12'hFF0;
     localparam LEGAL_COLOR    = 12'h4C4;
     localparam CURSOR_COLOR   = 12'hF9C;
+    localparam WHITE_PIECE    = 12'hFFF;
+    localparam BLACK_PIECE    = 12'h000;
 
     wire pixel_tick;
     wire [9:0] x;
@@ -133,38 +135,81 @@ module chess_display(
 
     assign on_board = x >= BOARD_LEFT && x < BOARD_RIGHT && y < BOARD_HEIGHT;
 
-    // Every piece is a 32x32 square
+    // Every piece is drawn in a 32x32 area in the middle of its square
     assign in_piece = square_x >= 14 && square_x < 46 &&
                       square_y >= 14 && square_y < 46;
 
-    // Each piece type has its own color. White pieces use a light shade
-    // and black pieces use a dark shade.
-    reg [11:0] piece_color;
+    // Piece shapes: 8x8 pixels drawn 4x larger. Bit 7 is the leftmost pixel.
+    reg [7:0] shape_row;
+    wire [2:0] shape_y;
+    wire [2:0] shape_x;
+    wire shape_pixel;
+
+    // Position inside the shape (the piece starts 14 pixels into the square)
+    assign shape_y = (square_y - 6'd14) >> 2;
+    assign shape_x = (square_x - 6'd14) >> 2;
 
     always @(*) begin
-        if (piece_is_black) begin
-            case (piece_type)
-                PAWN:    piece_color = 12'h222; // dark gray
-                KNIGHT:  piece_color = 12'hA50; // dark orange
-                BISHOP:  piece_color = 12'h077; // dark cyan
-                ROOK:    piece_color = 12'h008; // dark blue
-                QUEEN:   piece_color = 12'h606; // dark purple
-                KING:    piece_color = 12'h600; // dark red
-                default: piece_color = BLACK;
-            endcase
-        end
-        else begin
-            case (piece_type)
-                PAWN:    piece_color = 12'hFFF; // white
-                KNIGHT:  piece_color = 12'hFB5; // light orange
-                BISHOP:  piece_color = 12'h0FF; // light cyan
-                ROOK:    piece_color = 12'h48F; // light blue
-                QUEEN:   piece_color = 12'hF6F; // light purple
-                KING:    piece_color = 12'hF44; // light red
-                default: piece_color = BLACK;
-            endcase
-        end
+        case ({piece_type, shape_y})
+            // Pawn
+            {PAWN, 3'd0}:   shape_row = 8'b00000000;
+            {PAWN, 3'd1}:   shape_row = 8'b00011000;
+            {PAWN, 3'd2}:   shape_row = 8'b00111100;
+            {PAWN, 3'd3}:   shape_row = 8'b00111100;
+            {PAWN, 3'd4}:   shape_row = 8'b00011000;
+            {PAWN, 3'd5}:   shape_row = 8'b00111100;
+            {PAWN, 3'd6}:   shape_row = 8'b01111110;
+            {PAWN, 3'd7}:   shape_row = 8'b01111110;
+            // Knight (faces left)
+            {KNIGHT, 3'd0}: shape_row = 8'b00110000;
+            {KNIGHT, 3'd1}: shape_row = 8'b00111100;
+            {KNIGHT, 3'd2}: shape_row = 8'b01111110;
+            {KNIGHT, 3'd3}: shape_row = 8'b11111110;
+            {KNIGHT, 3'd4}: shape_row = 8'b00001110;
+            {KNIGHT, 3'd5}: shape_row = 8'b00011110;
+            {KNIGHT, 3'd6}: shape_row = 8'b00111100;
+            {KNIGHT, 3'd7}: shape_row = 8'b01111110;
+            // Bishop
+            {BISHOP, 3'd0}: shape_row = 8'b00011000;
+            {BISHOP, 3'd1}: shape_row = 8'b00111100;
+            {BISHOP, 3'd2}: shape_row = 8'b01110110;
+            {BISHOP, 3'd3}: shape_row = 8'b01101110;
+            {BISHOP, 3'd4}: shape_row = 8'b00111100;
+            {BISHOP, 3'd5}: shape_row = 8'b00011000;
+            {BISHOP, 3'd6}: shape_row = 8'b00111100;
+            {BISHOP, 3'd7}: shape_row = 8'b01111110;
+            // Rook
+            {ROOK, 3'd0}:   shape_row = 8'b00000000;
+            {ROOK, 3'd1}:   shape_row = 8'b01011010;
+            {ROOK, 3'd2}:   shape_row = 8'b01111110;
+            {ROOK, 3'd3}:   shape_row = 8'b00111100;
+            {ROOK, 3'd4}:   shape_row = 8'b00111100;
+            {ROOK, 3'd5}:   shape_row = 8'b00111100;
+            {ROOK, 3'd6}:   shape_row = 8'b01111110;
+            {ROOK, 3'd7}:   shape_row = 8'b01111110;
+            // Queen
+            {QUEEN, 3'd0}:  shape_row = 8'b00011000;
+            {QUEEN, 3'd1}:  shape_row = 8'b10011001;
+            {QUEEN, 3'd2}:  shape_row = 8'b11011011;
+            {QUEEN, 3'd3}:  shape_row = 8'b01111110;
+            {QUEEN, 3'd4}:  shape_row = 8'b00111100;
+            {QUEEN, 3'd5}:  shape_row = 8'b00011000;
+            {QUEEN, 3'd6}:  shape_row = 8'b00111100;
+            {QUEEN, 3'd7}:  shape_row = 8'b01111110;
+            // King
+            {KING, 3'd0}:   shape_row = 8'b00011000;
+            {KING, 3'd1}:   shape_row = 8'b01111110;
+            {KING, 3'd2}:   shape_row = 8'b00011000;
+            {KING, 3'd3}:   shape_row = 8'b00111100;
+            {KING, 3'd4}:   shape_row = 8'b01111110;
+            {KING, 3'd5}:   shape_row = 8'b00111100;
+            {KING, 3'd6}:   shape_row = 8'b00111100;
+            {KING, 3'd7}:   shape_row = 8'b01111110;
+            default:        shape_row = 8'b00000000;
+        endcase
     end
+
+    assign shape_pixel = shape_row[7 - shape_x];
 
     // Pick pixel color
     reg [11:0] color;
@@ -173,8 +218,8 @@ module chess_display(
         if (!on_board) begin
             color = BLACK;
         end
-        else if (piece_type != EMPTY && in_piece) begin
-            color = piece_color;
+        else if (piece_type != EMPTY && in_piece && shape_pixel) begin
+            color = piece_is_black ? BLACK_PIECE : WHITE_PIECE;
         end
         else if (is_selected) begin
             color = SELECTED_COLOR;
